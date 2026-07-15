@@ -5,6 +5,11 @@ import pandas as pd
 import matplotlib.pyplot as plt
 import seaborn as sns
 
+from google import genai
+from dotenv import load_dotenv
+from PIL import Image
+import os
+
 st.set_page_config(
     page_title="Disease Outbreak Dashboard",
     page_icon="🐔",
@@ -55,7 +60,11 @@ h1, h2, h3 {
 
 # Load dataset
 df = pd.read_csv("data/poultry_outbreak_data.csv")
+load_dotenv()
 
+client = genai.Client(
+    api_key=os.getenv("GEMINI_API_KEY")
+)
 
 # Title
 st.markdown("""
@@ -295,8 +304,60 @@ if st.button("Predict Risk"):
         label="Risk Score",
         value=round(risk_score, 2)
     )
-st.markdown("---")
 
+# Poultry Image Analysis
+st.subheader("🐔 Poultry Image Analysis")
+
+uploaded_files = st.file_uploader(
+    "Upload Poultry Images",
+    type=["jpg", "jpeg", "png"],
+    accept_multiple_files=True
+)
+
+if uploaded_files:
+
+    st.success(f"{len(uploaded_files)} image(s) uploaded successfully!")
+
+    for uploaded_file in uploaded_files:
+
+        st.image(
+            uploaded_file,
+            caption=uploaded_file.name,
+            use_container_width=True
+        )
+
+        image = Image.open(uploaded_file)
+
+        with st.spinner("Analyzing image..."):
+
+            try:
+                response = client.models.generate_content(
+                    model="gemini-2.5-flash",
+                    contents=[
+                        image,
+                        """
+                        Analyze this poultry/chick image.
+
+                        Give:
+                        1. Observations
+                        2. Possible health concerns
+                        3. Recommendations
+
+                        Keep response concise.
+                        """
+                    ]
+                )
+
+                st.info(response.text)
+
+            except Exception as e:
+                st.warning(
+                    f"AI analysis temporarily unavailable: {e}"
+                )
+
+        st.markdown("---")
+
+# Footer
 st.markdown(
     "<center>Developed by Sanskriti Chobe | Disease Outbreak Early Warning System</center>",
     unsafe_allow_html=True
